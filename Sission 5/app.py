@@ -65,87 +65,63 @@ person_file=st.file_uploader(
 if bg_file and person_file:
 
     with st.spinner("Removing background..."):
+        person_bytes = remove(person_file.read())   # FIXED
 
-        person_bytes=remove(person_file.getvalue())
+    person = Image.open(io.BytesIO(person_bytes)).convert("RGBA")
+    background = Image.open(bg_file).convert("RGBA")
 
-    person=Image.open(io.BytesIO(person_bytes)).convert("RGBA")
-    background=Image.open(bg_file).convert("RGBA")
+    scale = st.slider("Scale (%)", 10, 100, 50)
+    ratio = scale / 100
 
-    scale=st.slider(
-        "Scale (%)",
-        10,
-        100,
-        50
-    )
-
-    ratio=scale/100
-
-    new_w=int(person.width*ratio)
-    new_h=int(person.height*ratio)
+    new_w = int(person.width * ratio)
+    new_h = int(person.height * ratio)
 
     try:
-        resample=Image.Resampling.LANCZOS
+        resample = Image.Resampling.LANCZOS
     except AttributeError:
-        resample=Image.LANCZOS
+        resample = Image.LANCZOS
 
-    person=person.resize((new_w,new_h),resample)
+    # First resize
+    person = person.resize((new_w, new_h), resample)
 
-    # Make sure person fits background
-    if person.width>background.width or person.height>background.height:
+    # Fit inside background (only once)
+    if person.width > background.width or person.height > background.height:
+        fit = min(
+            background.width / person.width,
+            background.height / person.height
+        ) * 0.9
 
-        fit=min(
-            background.width/person.width,
-            background.height/person.height
-        )*0.9
-
-        person=person.resize(
-            (
-                int(person.width*fit),
-                int(person.height*fit)
-            ),
+        person = person.resize(
+            (int(person.width * fit), int(person.height * fit)),
             resample
         )
 
-    max_x=max(0,background.width-person.width)
-    max_y=max(0,background.height-person.height)
+    max_x = max(0, background.width - person.width)
+    max_y = max(0, background.height - person.height)
 
-    pos_x=st.slider(
-        "Horizontal Position",
-        0,
-        max_x,
-        max_x//2
-    )
+    pos_x = st.slider("Horizontal Position", 0, max_x, max_x // 2)
+    pos_y = st.slider("Vertical Position", 0, max_y, max_y // 2)
 
-    pos_y=st.slider(
-        "Vertical Position",
-        0,
-        max_y,
-        max_y//2
-    )
+    final = background.copy()
+    final.paste(person, (pos_x, pos_y), person)
 
-    final=background.copy()
-    final.paste(person,(pos_x,pos_y),person)
+    choice = st.selectbox("Choose Filter", list(filters.keys()))
 
-    choice=st.selectbox(
-        "Choose Filter",
-        list(filters.keys())
-    )
-
-    result=final.convert("RGB")
+    result = final.convert("RGB")
 
     if filters[choice]:
-        result=filters[choice](result)
+        result = filters[choice](result)
 
-    col1,col2=st.columns(2)
+    col1, col2 = st.columns(2)
 
     with col1:
-        st.image(background,caption="Background")
+        st.image(background, caption="Background")
 
     with col2:
-        st.image(result,caption="Final Image")
+        st.image(result, caption="Final Image")
 
-    buffer=io.BytesIO()
-    result.save(buffer,format="PNG")
+    buffer = io.BytesIO()
+    result.save(buffer, format="PNG")
 
     st.download_button(
         "⬇ Download Image",
